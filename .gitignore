@@ -1,3 +1,4 @@
+@"
 # Python
 __pycache__/
 *.pyc
@@ -15,11 +16,17 @@ report_history.json
 .env
 .vscode/
 
-# Backup made by patch_app.py
+# Backups and one-time helper scripts
 app.py.bak
+app_backup_*.py
+templates/_backup_navbar/
+patch_app.py
+patch_navbar.py
+package.json
+package-lock.json
+node_modules/
 
 # OS files
 .DS_Store
 Thumbs.db
-
-Add-Content .gitignore @("", "# One-time helper files and backups", "app_backup_*.py", "templates/_backup_navbar/", "patch_app.py", "patch_navbar.py", "package.json", "package-lock.json", "node_modules/")
+"@ | Set-Content -Encoding ascii .gitignore
