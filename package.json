@@ -1,0 +1,21 @@
+{
+  "name": "health-care-website",
+  "version": "1.0.0",
+  "description": "**Understand Your Health Reports. Track Your Progress.**",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raosahab05/health-report-analyzer.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/raosahab05/health-report-analyzer/issues"
+  },
+  "homepage": "https://github.com/raosahab05/health-report-analyzer#readme"
+}

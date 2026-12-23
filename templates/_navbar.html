@@ -1,0 +1,52 @@
+{# Shared navbar for every page.
+   Use it like this:  {% with active='analysis' %}{% include "_navbar.html" %}{% endwith %}
+   active can be: home, analysis, diet, precautions, trends, history, upload #}
+<header class="navbar">
+    <a class="logo" href="{{ url_for('home') }}" aria-label="HealthCare home">Health<span>Care</span></a>
+
+    <nav onclick="if (event.target.closest('a')) { this.closest('.navbar').classList.remove('open'); }">
+        <a href="{{ url_for('home') }}" class="{{ 'active' if active == 'home' }}">Home</a>
+
+        {% if current_user %}
+        <a href="{{ url_for('analysis') }}" class="{{ 'active' if active == 'analysis' }}">Analysis</a>
+        <a href="{{ url_for('diet') }}" class="{{ 'active' if active == 'diet' }}">Diet &amp; Guidance</a>
+        <a href="{{ url_for('precautions') }}" class="{{ 'active' if active == 'precautions' }}">Precautions</a>
+        <a href="{{ url_for('trends') }}" class="{{ 'active' if active == 'trends' }}">Health History</a>
+        <a href="{{ url_for('history') }}" class="{{ 'active' if active == 'history' }}">My Reports</a>
+        {% else %}
+        <a href="{{ url_for('home') }}#features">Features</a>
+        <a href="{{ url_for('home') }}#how-it-works">How It Works</a>
+        <a href="{{ url_for('home') }}#about">About</a>
+        {% endif %}
+
+        <div class="nav-mobile-extra">
+            {% if current_user %}
+            <span class="nav-extra-user">Signed in as {{ current_user.name }}</span>
+            <a href="{{ url_for('upload') }}" class="nav-extra-link primary">Upload Report</a>
+            <form method="post" action="{{ url_for('logout') }}">
+                <button type="submit" class="nav-extra-link">Logout</button>
+            </form>
+            {% else %}
+            <a href="{{ url_for('upload') }}" class="nav-extra-link primary">Upload Report</a>
+            <a href="{{ url_for('login') }}" class="nav-extra-link">Login</a>
+            <a href="{{ url_for('register') }}" class="nav-extra-link">Register</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <div class="nav-buttons">
+        {% if current_user %}
+        <span class="nav-user nav-auth-desktop">Hi, {{ current_user.name.split(' ')[0] }}</span>
+        <form method="post" action="{{ url_for('logout') }}" class="nav-form nav-auth-desktop">
+            <button type="submit" class="login-btn">Logout</button>
+        </form>
+        {% else %}
+        <a href="{{ url_for('login') }}" class="login-btn nav-auth-desktop">Login</a>
+        <a href="{{ url_for('register') }}" class="nav-register nav-auth-desktop">Register</a>
+        {% endif %}
+        <a href="{{ url_for('upload') }}" class="primary-btn nav-upload">Upload Report</a>
+    </div>
+
+    <button type="button" class="nav-toggle" aria-label="Open menu" aria-expanded="false"
+            onclick="var bar = this.closest('.navbar'); var open = bar.classList.toggle('open'); this.setAttribute('aria-expanded', open); this.textContent = open ? '✕' : '☰';">☰</button>
+</header>

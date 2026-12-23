@@ -1,0 +1,48 @@
+{% extends "base_auth.html" %}
+{% set active_page = "history" %}
+{% block title %}My Reports - HealthCare{% endblock %}
+
+{% block content %}
+<div class="history-container">
+    <section class="page-heading">
+        <p class="small-heading">MY REPORTS</p>
+        <h1>Your Saved Reports</h1>
+        <p>Every report you upload is saved to your account. Open one to see its analysis, diet plan and precautions again.</p>
+    </section>
+
+    {% if rows %}
+    <div class="history-list">
+        {% for r in rows %}
+        <article class="history-item">
+            <div class="history-main">
+                <h3>{{ r.report_name }}</h3>
+                <p class="history-meta">
+                    {{ r.report_type }} &middot; Report date: {{ r.report_date }}
+                    {% if r.analysis_date %}&middot; Analysed: {{ r.analysis_date }}{% endif %}
+                </p>
+                <p class="history-result">
+                    {{ r.parameter_count }} parameters
+                    {% if r.flagged_count %}&middot; <span class="history-flag">{{ r.flagged_count }} outside range</span>{% endif %}
+                    {% if r.test_result %}&middot; {{ r.test_result }}{% endif %}
+                </p>
+            </div>
+
+            <div class="history-actions">
+                <a class="primary-btn" href="{{ url_for('open_report', report_id=r.id) }}">View</a>
+                <form method="post" action="{{ url_for('delete_report', report_id=r.id) }}"
+                      onsubmit="return confirm('Delete this report from your history?');">
+                    <button type="submit" class="secondary-btn">Delete</button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="no-findings">
+        <h3>No reports yet</h3>
+        <p>Upload your first health report and it will appear here.</p>
+        <a class="primary-btn" href="{{ url_for('upload') }}">Upload Report</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

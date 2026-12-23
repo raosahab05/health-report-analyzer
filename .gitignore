@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+env/
+
+# Private data: accounts, saved reports, uploads
+app_data.db
+uploads/
+report_history.json
+
+# Secrets and local settings
+.secret_key
+.env
+.vscode/
+
+# Backup made by patch_app.py
+app.py.bak
+
+# OS files
+.DS_Store
+Thumbs.db
+
+Add-Content .gitignore @("", "# One-time helper files and backups", "app_backup_*.py", "templates/_backup_navbar/", "patch_app.py", "patch_navbar.py", "package.json", "package-lock.json", "node_modules/")

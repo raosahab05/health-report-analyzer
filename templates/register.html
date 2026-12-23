@@ -1,0 +1,125 @@
+{% extends "base_auth.html" %}
+{% set active_page = "login" %}
+{% block title %}Create account - HealthCare{% endblock %}
+
+{% block content %}
+<div class="auth-shell">
+
+    <aside class="auth-aside">
+        <div class="auth-aside-badge">✨</div>
+        <h2>Start tracking your health today</h2>
+        <ul class="auth-points">
+            <li><span>✓</span>Free, and it takes about a minute</li>
+            <li><span>✓</span>Keep every report you upload</li>
+            <li><span>✓</span>Get a diet plan and daily precautions</li>
+        </ul>
+        <p class="auth-aside-note">Only you can see your reports.</p>
+    </aside>
+
+    <div class="auth-card">
+        <p class="small-heading">CREATE ACCOUNT</p>
+        <h2>Create your account</h2>
+        <p class="auth-sub">It only takes a minute.</p>
+
+        <form method="post" action="{{ url_for('register') }}">
+            <div class="form-group">
+                <label for="name">Full name</label>
+                <input type="text" id="name" name="name" value="{{ form.name }}" placeholder="Your name" autocomplete="name" required autofocus>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" value="{{ form.email }}" placeholder="you@example.com" autocomplete="email" required>
+            </div>
+
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="age">Age (optional)</label>
+                    <input type="number" id="age" name="age" value="{{ form.age }}" min="1" max="120" placeholder="e.g. 28">
+                </div>
+
+                <div class="form-group">
+                    <label for="gender">Gender (optional)</label>
+                    <select id="gender" name="gender">
+                        <option value="">Prefer not to say</option>
+                        {% for option in ["Male", "Female", "Other"] %}
+                        <option value="{{ option }}" {% if form.gender == option %}selected{% endif %}>{{ option }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <p class="form-hint">Age and gender are used only when your report does not mention them.</p>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="password-field">
+                    <input type="password" id="password" name="password" minlength="8" placeholder="At least 8 characters" autocomplete="new-password" required>
+                    <button type="button" class="toggle-password" aria-label="Show password" onclick="togglePassword('password', this)">Show</button>
+                </div>
+                <div class="strength"><span id="strength-bar"></span></div>
+                <p class="strength-text" id="strength-label"></p>
+            </div>
+
+            <div class="form-group">
+                <label for="confirm">Confirm password</label>
+                <div class="password-field">
+                    <input type="password" id="confirm" name="confirm" minlength="8" placeholder="Type it again" autocomplete="new-password" required>
+                    <button type="button" class="toggle-password" aria-label="Show password" onclick="togglePassword('confirm', this)">Show</button>
+                </div>
+            </div>
+
+            <button type="submit" class="primary-btn auth-submit">Create account</button>
+        </form>
+
+        <p class="auth-links">Already have an account? <a href="{{ url_for('login') }}">Log in</a></p>
+    </div>
+
+</div>
+
+<script>
+function togglePassword(id, button) {
+    var input = document.getElementById(id);
+    var show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.textContent = show ? "Hide" : "Show";
+    button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+}
+
+(function () {
+    var input = document.getElementById("password");
+    var bar = document.getElementById("strength-bar");
+    var label = document.getElementById("strength-label");
+
+    input.addEventListener("input", function () {
+        var value = input.value;
+        var score = 0;
+
+        if (value.length >= 8) score++;
+        if (value.length >= 12) score++;
+        if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score++;
+        if (/\d/.test(value)) score++;
+        if (/[^A-Za-z0-9]/.test(value)) score++;
+
+        if (!value) {
+            bar.style.width = "0";
+            label.textContent = "";
+            return;
+        }
+
+        if (score <= 1) {
+            bar.style.width = "33%";
+            bar.style.background = "var(--bad-text)";
+            label.textContent = "Weak: add more characters";
+        } else if (score <= 3) {
+            bar.style.width = "66%";
+            bar.style.background = "var(--mon-text)";
+            label.textContent = "Okay: a longer password or mixed characters is stronger";
+        } else {
+            bar.style.width = "100%";
+            bar.style.background = "var(--ok-text)";
+            label.textContent = "Strong password";
+        }
+    });
+})();
+</script>
+{% endblock %}
