@@ -38,177 +38,118 @@
 
         </section>
 
+       
         <!-- ========================= REPORT OVERVIEW ========================= -->
         <section class="analysis-card">
-
+        
             <div class="section-header">
-
+            
                 <div>
                     <p class="small-heading">
                         REPORT OVERVIEW
                     </p>
-
+                
                     <h2>
                         Report Information
                     </h2>
                 </div>
-
+            
                 <span class="report-status-badge">
                     {{ patient_info.get("report_status", "Not Available") }}
                 </span>
-
+            
             </div>
-
+        
             <div class="info-grid">
-
+            
                 <div class="info-item">
-
+                
                     <span>
                         Report Name
                     </span>
-
+                
                     <strong>
                         {{ report_name }}
                     </strong>
-
+                
                 </div>
-
-
+            
                 <div class="info-item">
-
+                
                     <span>
                         Analysis Date
                     </span>
-
+                
                     <strong>
                         {{ analysis_date }}
                     </strong>
-
+                
                 </div>
-
+            
                 <div class="info-item">
-
+                
                     <span>
                         Report Date
                     </span>
-
+                
                     <strong>
                         {{ report_date }}
                     </strong>
-
+                
                 </div>
-
+            
                 <div class="info-item">
-
+                
+                    <span>
+                        Report Time
+                    </span>
+                
+                    <strong>
+                        {{ patient_info.get("report_time", "Not Available") }}
+                    </strong>
+                
+                </div>
+            
+                <div class="info-item">
+                
+                    <span>
+                        Collection Date
+                    </span>
+                
+                    <strong>
+                        {{ patient_info.get("collection_date", "Not Available") }}
+                    </strong>
+                
+                </div>
+            
+                <div class="info-item">
+                
+                    <span>
+                        Collection Time
+                    </span>
+                
+                    <strong>
+                        {{ patient_info.get("collection_time", "Not Available") }}
+                    </strong>
+                
+                </div>
+            
+                <div class="info-item">
+                
                     <span>
                         Report Type
                     </span>
-
+                
                     <strong>
                         {{ report_type }}
                     </strong>
-
+                
                 </div>
-
+            
             </div>
-
+        
         </section>
 
-        <!-- ========================= TEST INFORMATION ========================= -->
-
-        <section class="analysis-card">
-
-            <p class="small-heading">
-                TEST DETAILS
-            </p>
-
-            <h2>
-                Test Information
-            </h2>
-
-            <div class="info-grid">
-
-                <div class="info-item">
-
-                    <span>
-                        Test Name
-                    </span>
-
-                    <strong>
-                        {{ test_name }}
-                    </strong>
-
-                </div>
-
-                <div class="info-item">
-
-                    <span>
-                        Reported Result
-                    </span>
-
-                    <strong>
-                        {{ test_result }}
-                    </strong>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- ========================= PATIENT INFORMATION ========================= -->
-
-        <section class="analysis-card">
-
-            <p class="small-heading">
-                PATIENT DETAILS
-            </p>
-
-            <h2>
-                Patient Information
-            </h2>
-
-            <div class="info-grid">
-
-                <div class="info-item">
-
-                    <span>
-                        Age
-                    </span>
-
-                    <strong>
-                        {{ patient_info.get("age", "Not Available") }}
-                    </strong>
-
-                </div>
-
-                <div class="info-item">
-
-                    <span>
-                        Gender
-                    </span>
-
-                    <strong>
-                        {{ patient_info.get("gender", "Not Available") }}
-                    </strong>
-
-                </div>
-
-                <div class="info-item">
-
-                    <span>
-                        Report Status
-                    </span>
-
-                    <strong>
-                        {{ patient_info.get("report_status", "Not Available") }}
-                    </strong>
-
-                </div>
-
-            </div>
-
-        </section>
 
         <!-- ========================= RESULT SUMMARY ========================= -->
 

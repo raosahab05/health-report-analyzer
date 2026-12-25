@@ -726,12 +726,14 @@ def _extract_kft_parameters(parameters, lines):
         ("Creatinine", r"(?:SERUM\s+)?(?:Creatinine|Cresinine|Cresinie|Creatin)", r"(?:mg\s*/\s*dL|mg\s*/\s*dl|mg\s*/\s*di)", 0.55, 1.02),
         ("Urea", r"(?:SERUM\s+)?(?:\bUrea\b|\bUea\b)", r"(?:mg\s*/\s*dL|mg\s*/\s*dl|mg\s*/\s*di)", 12.0, 43.0),
         ("BUN", r"(?:Blood\s+Urea\s+Nitrogen|Urea\s+Nitrogen|\bBUN\b)", r"(?:mg\s*/\s*dL|mg\s*/\s*dl|mg\s*/\s*di)", 9.0, 20.0),
-        ("Uric Acid", r"(?:SERUM\s+)?(?:Uric\s+Acid|Urease)", r"(?:mg\s*/\s*dL|mg\s*/\s*dl|mg\s*/\s*di)", 3.5, 8.5),
+        ("Uric Acid", r"(?:SERUM\s+)?(?:Uric\s+Acid|Urease)", r"(?:mg\s*/\s*dL|mg\s*/\s*dl|mg\s*/\s*di)", 2.0, 8.5),
         ("Calcium", r"(?:SERUM\s+)?(?:\bCalcium\b|Caloom)", r"(?:mg\s*/\s*dL|mg\s*/\s*dl|mg\s*/\s*di)", 8.7, 10.0),
         ("Phosphorus", r"(?:\bPhosphorus\b|Phosphons)", r"(?:mg\s*/\s*dL|mg\s*/\s*dl|mg\s*/\s*di)", 2.0, 5.1),
         ("Sodium", r"(?:SERUM\s+)?(?:\bSodium\b|Socium)", r"(?:mEq\s*/\s*L|mmol\s*/\s*L)", 136.0, 145.0),
         ("Potassium", r"(?:SERUM\s+)?(?:\bPotassium\b|Potass)", r"(?:mEq\s*/\s*L|mmol\s*/\s*L)", 3.5, 5.1),
-        ("Chloride", r"(?:SERUM\s+)?(?:\bChloride\b|Chioce)", r"(?:mEq\s*/\s*L|mmol\s*/\s*L)", 98.0, 107.0)
+        ("Chloride", r"(?:SERUM\s+)?(?:\bChloride\b|Chioce)", r"(?:mEq\s*/\s*L|mmol\s*/\s*L)", 98.0, 107.0),
+        ("Total Protein", r"Total\s+Protein", r"(?:g\s*/\s*dL|g\s*/\s*dl)", 5.0, 10.0),
+        ("Albumin", r"(?<![A-Za-z])Albumin(?![A-Za-z])", r"(?:g\s*/\s*dL|g\s*/\s*dl)", 2.0, 6.0)
     ]
 
     for name, label_pattern, unit_pattern, fallback_min, fallback_max in kft_rows:
@@ -836,22 +838,20 @@ def _extract_kft_parameters(parameters, lines):
             if not operator_match:
                 operator_match = re.search(r"([<>]=?)\s*(\d+(?:\.\d+)?)", line[match.end():])
 
+            
             if operator_match:
                 operator = operator_match.group(1)
                 threshold = float(operator_match.group(2))
                 reference_range = f"{operator} {threshold:g}"
 
-                # Interpret only the literal interval expressed by the report.
-                if operator.startswith("<"):
-                    status = "Normal" if value < threshold else "High"
-                    minimum, maximum = None, threshold
-                else:
-                    status = "Normal" if value > threshold else "Low"
-                    minimum, maximum = threshold, None
+                # A one-sided eGFR limit is insufficient for normal classification.
+                minimum = maximum = None
+                status = "Not Available"
             else:
                 reference_range = "Not Available"
                 minimum = maximum = None
                 status = "Not Available"
+
 
             add_parameter(
                 parameters,
@@ -887,7 +887,7 @@ def _extract_kft_parameters(parameters, lines):
                     "BUN/Creatinine Ratio",
                     value,
                     "Ratio",
-                    "Not clearly recovered from OCR",
+                    "Not provided in report",
                     None,
                     None,
                     status="Not Available"
@@ -954,7 +954,7 @@ def _extract_kft_parameters(parameters, lines):
                     "Urea/Creatinine Ratio",
                     value,
                     "Ratio",
-                    "Not clearly recovered from OCR",
+                    "Not provided in report",
                     None,
                     None,
                     status="Not Available"
@@ -1345,11 +1345,14 @@ def extract_patient_info(text):
     if os.environ.get("DEBUG_OCR") == "1":
         print(text)
     patient_info = {
-        "age": "Not Available",
-        "gender": "Not Available",
-        "report_status": "Not Available",
-        "report_date": "Not Available"
-    }
+    "age": "Not Available",
+    "gender": "Not Available",
+    "report_status": "Not Available",
+    "report_date": "Not Available",
+    "report_time": "Not Available",
+    "collection_date": "Not Available",
+    "collection_time": "Not Available"
+}
 
     age_match = re.search(
         r"\bAge\s*/\s*(?:Sex|Gender)\s*[:.]?\s*(\d{1,3})\s*(?:Years?|YRS?|Y)\b",
@@ -1389,24 +1392,55 @@ def extract_patient_info(text):
         if sex_match:
             patient_info["gender"] = "Male" if sex_match.group(1).upper() == "M" else "Female"
 
-    
-    date_token = (
-        r"(?:\d{1,2}[/-]\d{1,2}[/-](?:\d{4}|\d{1,3}X)|"
-        r"\d{1,2}\s+[A-Za-z]{3,9},?\s+(?:\d{4}|\d{1,3}X))"
+    # Extract Reported date and time (supports 12-hour and 24-hour formats)
+    reported_match = re.search(
+     r"\bReported\s*(?:On)?\s*[:\-]?\s*"
+     r"(\d{1,2}[/-]\d{1,2}[/-]\d{4})\s+"
+     r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)",
+     text,
+     re.IGNORECASE
+ )
+
+    if reported_match:
+        patient_info["report_date"] = reported_match.group(1)
+        patient_info["report_time"] = reported_match.group(2).strip().upper()
+
+    # If Reported date is unavailable, use the printed Date field
+    if patient_info["report_date"] == "Not Available":
+        date_match = re.search(
+            r"\bDate\s*:\s*(\d{1,2}[/-]\d{1,2}[/-]\d{4})",
+            text,
+            re.IGNORECASE
+        )
+
+        if date_match:
+            patient_info["report_date"] = date_match.group(1)
+
+                # Fallback: Extract Collected date when time is not printed
+    if patient_info["collection_date"] == "Not Available":
+        collected_date_match = re.search(
+            r"\bCollected\s*on\s*[:\-]?\s*"
+            r"(\d{1,2}[/-]\d{1,2}[/-]\d{4})\b",
+            text,
+            re.IGNORECASE
+        )
+
+        if collected_date_match:
+            patient_info["collection_date"] = collected_date_match.group(1)
+
+    # Extract Collected date and time
+    collected_match = re.search(
+        r"\bCollected\s*:?\s*"
+        r"(\d{1,2}[/-]\d{1,2}[/-]\d{4})\s+"
+        r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)",
+        text,
+        re.IGNORECASE
     )
 
-    report_date_patterns = [
-        rf"\bReported\s*(?:on)?\s*:?\s*(?:\d{{1,2}}:\d{{2}}\s*[AP]M\s*)?({date_token})",
-        rf"\b(?:Report\s*Date|Collected\s*on|Sample\s*Date)\s*:?\s*(?:\d{{1,2}}:\d{{2}}\s*[AP]M\s*)?({date_token})",
-        rf"\bDate\s*:?\s*({date_token})"
-    ]
+    if collected_match:
+        patient_info["collection_date"] = collected_match.group(1)
+        patient_info["collection_time"] = collected_match.group(2).strip().upper()
 
-
-    for pattern in report_date_patterns:
-        report_date_match = re.search(pattern, text, re.IGNORECASE)
-        if report_date_match:
-            patient_info["report_date"] = report_date_match.group(1).strip()
-            break
 
     status_match = re.search(
         r"Status\s*:?\s*(Final|Preliminary|Draft)",
@@ -1425,6 +1459,9 @@ def extract_patient_info(text):
         patient_info["report_status"] = status_match.group(1).capitalize()
     elif patient_info["report_date"] != "Not Available":
         patient_info["report_status"] = "Reported"
+
+    if os.environ.get("DEBUG_OCR") == "1":
+        print("EXTRACTED PATIENT INFO:", patient_info)
 
     return patient_info
 
@@ -1747,14 +1784,66 @@ def preprocess_image_for_ocr(pil_image):
 
 
 def _run_tesseract_with_fallback(pil_image):
-    """Runs Tesseract with PSM 6 first, falling back to PSM 3 for multi-column layouts."""
+    """Runs Tesseract with PSM 6 and PSM 3 for comparison."""
     processed_img = preprocess_image_for_ocr(pil_image)
-    text_psm6 = pytesseract.image_to_string(processed_img, config="--psm 6")
 
-    if extract_parameters(text_psm6) or extract_qualitative_results(text_psm6):
+    text_psm6 = pytesseract.image_to_string(
+        processed_img,
+        config="--psm 6"
+    )
+
+    text_psm3 = pytesseract.image_to_string(
+        processed_img,
+        config="--psm 3"
+    )
+        # OCR only the patient information header
+    width, height = processed_img.size
+
+    header_img = processed_img.crop((
+        int(width * 0.025),
+        int(height * 0.065),
+        int(width * 0.985),
+        int(height * 0.22)
+    ))
+
+    header_text = pytesseract.image_to_string(
+        header_img,
+        config="--psm 6"
+    )
+
+    if os.environ.get("DEBUG_OCR") == "1":
+        print("\n========== HEADER OCR ==========")
+        print(header_text)
+
+    if os.environ.get("DEBUG_OCR") == "1":
+        print("\n========== PSM 6 OCR ==========")
+        print(text_psm6)
+
+        print("\n========== PSM 3 OCR ==========")
+        print(text_psm3)
+
+        if extract_parameters(text_psm6) or extract_qualitative_results(text_psm6):
+
+        # Preserve collection date recovered by PSM 3
+         if not re.search(
+            r"\bCollected\s*on\b",
+            text_psm6,
+            re.IGNORECASE
+        ):
+            collected_lines = [
+                line for line in text_psm3.splitlines()
+                if re.search(
+                    r"\bCollected\s*on\b",
+                    line,
+                    re.IGNORECASE
+                )
+            ]
+
+            if collected_lines:
+                text_psm6 += "\n" + "\n".join(collected_lines)
+
         return text_psm6
 
-    text_psm3 = pytesseract.image_to_string(processed_img, config="--psm 3")
     return text_psm3 if len(text_psm3.strip()) > len(text_psm6.strip()) else text_psm6
 
 
