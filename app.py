@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, session
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 from werkzeug.utils import secure_filename
 from pypdf import PdfReader
 from datetime import datetime
@@ -10,6 +10,8 @@ import os
 import json
 import uuid
 import hashlib
+import time
+import threading
 
 # --- patched by patch_app.py ---
 from extraction_fixes import (
@@ -26,6 +28,7 @@ from accounts import (
     load_user_report,
     login_required,
     save_user_report,
+    save_user_report_for_user,
 )
 import re
 
@@ -65,6 +68,10 @@ if os.name == "nt":
 # ============================================================
 
 analysis_store = {}
+
+# BACKGROUND ANALYSIS JOBS
+analysis_jobs = {}
+analysis_jobs_lock = threading.Lock()
 
 HISTORY_FILE = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
@@ -1405,6 +1412,35 @@ def extract_patient_info(text):
         patient_info["report_date"] = reported_match.group(1)
         patient_info["report_time"] = reported_match.group(2).strip().upper()
 
+        # Fallback: Extract Reported time when it appears before the date
+    if patient_info["report_time"] == "Not Available":
+        reported_time_match = re.search(
+            r"\bReported\b[^\r\n]*?"
+            r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)",
+            text,
+            re.IGNORECASE
+        )
+
+        if reported_time_match:
+            patient_info["report_time"] = reported_time_match.group(1).strip().upper()
+
+            # Fallback: Extract Report Date with date-first format
+    if patient_info["report_date"] == "Not Available":
+        report_date_match = re.search(
+            r"\bReport\s*Date\s*[:\-]?\s*"
+            r"(\d{1,2}[/-]\d{1,2}[/-]\d{4})\s+"
+            r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)",
+            text,
+            re.IGNORECASE
+        )
+
+        if report_date_match:
+            if patient_info["report_date"] == "Not Available":
+                patient_info["report_date"] = report_date_match.group(1)
+
+            patient_info["report_time"] = report_date_match.group(2).strip().upper()
+
+
     # If Reported date is unavailable, use the printed Date field
     if patient_info["report_date"] == "Not Available":
         date_match = re.search(
@@ -1440,6 +1476,107 @@ def extract_patient_info(text):
     if collected_match:
         patient_info["collection_date"] = collected_match.group(1)
         patient_info["collection_time"] = collected_match.group(2).strip().upper()
+
+        # Fallback: Extract Collection time when it appears before the date
+    if patient_info["collection_time"] == "Not Available":
+        collected_time_match = re.search(
+            r"\bCollected\b[^\r\n]*?"
+            r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)",
+            text,
+            re.IGNORECASE
+        )
+
+        if collected_time_match:
+            patient_info["collection_time"] = collected_time_match.group(1).strip().upper()
+
+
+        # Fallback: Extract Collection Date with date-first format
+    if patient_info["collection_date"] == "Not Available":
+        collection_date_match = re.search(
+            r"\bCollection\s*Date\s*[:\-]?\s*"
+            r"(\d{1,2}[/-]\d{1,2}[/-]\d{4})\s+"
+            r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)",
+            text,
+            re.IGNORECASE
+        )
+
+        if collection_date_match:
+            if patient_info["collection_date"] == "Not Available":
+                patient_info["collection_date"] = collection_date_match.group(1)
+
+            patient_info["collection_time"] = collection_date_match.group(2).strip().upper()
+
+
+    # Extract Sample Collect date and time
+    sample_collect_match = re.search(
+        r"\bSample\s+Collect\s*[:\-]?\s*"
+        r"(\d{1,2}[/-]\d{1,2}[/-]\d{4})\s+"
+        r"(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)",
+        text,
+        re.IGNORECASE
+    )
+
+    if sample_collect_match:
+        if patient_info["collection_date"] == "Not Available":
+            patient_info["collection_date"] = (
+                sample_collect_match.group(1)
+            )
+
+        if patient_info["collection_time"] == "Not Available":
+            patient_info["collection_time"] = (
+                sample_collect_match.group(2).strip().upper()
+            )
+
+    # Recover Collection Date when OCR reads separator as digit 7
+    if patient_info["collection_date"] == "Not Available":
+        compact_collection_match = re.search(
+            r"\bCollected\b[^\r\n]*?\b(\d{2})7(\d)(\d{4})\b",
+            text,
+            re.IGNORECASE
+        )
+
+        if compact_collection_match:
+            day = compact_collection_match.group(1)
+            month = compact_collection_match.group(2)
+            year = compact_collection_match.group(3)
+
+            try:
+                parsed_date = datetime.strptime(
+                    f"{day}/{month}/{year}",
+                    "%d/%m/%Y"
+                )
+
+                patient_info["collection_date"] = (
+                    parsed_date.strftime("%d/%m/%Y")
+                )
+
+            except ValueError:
+                pass
+    # Recover compact Reported date when OCR reads separator as digit
+    if patient_info["report_date"] == "Not Available":
+        compact_report_match = re.search(
+            r"\bReported\b[^\r\n]*?\b(\d{2})[17](\d{1,2})(\d{4})\b",
+            text,
+            re.IGNORECASE
+        )
+
+        if compact_report_match:
+            day = compact_report_match.group(1)
+            month = compact_report_match.group(2)
+            year = compact_report_match.group(3)
+
+            try:
+                parsed_date = datetime.strptime(
+                    f"{day}/{month}/{year}",
+                    "%d/%m/%Y"
+                )
+
+                patient_info["report_date"] = (
+                    parsed_date.strftime("%d/%m/%Y")
+                )
+
+            except ValueError:
+                pass
 
 
     status_match = re.search(
@@ -1783,8 +1920,11 @@ def preprocess_image_for_ocr(pil_image):
     return enhanced
 
 
+
+
 def _run_tesseract_with_fallback(pil_image):
-    """Runs Tesseract with PSM 6 and PSM 3 for comparison."""
+    """Runs Tesseract with PSM 6, PSM 3 and separate header OCR."""
+
     processed_img = preprocess_image_for_ocr(pil_image)
 
     text_psm6 = pytesseract.image_to_string(
@@ -1796,7 +1936,8 @@ def _run_tesseract_with_fallback(pil_image):
         processed_img,
         config="--psm 3"
     )
-        # OCR only the patient information header
+
+    # OCR only the patient information header
     width, height = processed_img.size
 
     header_img = processed_img.crop((
@@ -1815,36 +1956,40 @@ def _run_tesseract_with_fallback(pil_image):
         print("\n========== HEADER OCR ==========")
         print(header_text)
 
-    if os.environ.get("DEBUG_OCR") == "1":
         print("\n========== PSM 6 OCR ==========")
         print(text_psm6)
 
         print("\n========== PSM 3 OCR ==========")
         print(text_psm3)
 
-        if extract_parameters(text_psm6) or extract_qualitative_results(text_psm6):
+    # Select the OCR result containing more useful lab information
+    if extract_parameters(text_psm6) or extract_qualitative_results(text_psm6):
 
-        # Preserve collection date recovered by PSM 3
-         if not re.search(
-            r"\bCollected\s*on\b",
-            text_psm6,
-            re.IGNORECASE
-        ):
+        selected_text = text_psm6
+
+        # Preserve collection information recovered by PSM 3
+        if not re.search(r"\bCollected\b", selected_text, re.IGNORECASE):
+
             collected_lines = [
                 line for line in text_psm3.splitlines()
-                if re.search(
-                    r"\bCollected\s*on\b",
-                    line,
-                    re.IGNORECASE
-                )
+                if re.search(r"\bCollected\b", line, re.IGNORECASE)
             ]
 
             if collected_lines:
-                text_psm6 += "\n" + "\n".join(collected_lines)
+                selected_text += "\n" + "\n".join(collected_lines)
 
-        return text_psm6
+    else:
+        selected_text = (
+            text_psm3
+            if len(text_psm3.strip()) > len(text_psm6.strip())
+            else text_psm6
+        )
 
-    return text_psm3 if len(text_psm3.strip()) > len(text_psm6.strip()) else text_psm6
+    # Add separately extracted header for patient metadata recovery
+    if header_text.strip():
+        selected_text = header_text.strip() + "\n" + selected_text
+
+    return selected_text
 
 
 
@@ -1967,10 +2112,139 @@ def extract_text_from_file(file_path):
 # PROCESSING
 # ============================================================
 
+# ============================================================
+# BACKGROUND REPORT ANALYSIS
+# ============================================================
+
+def process_report_background(job_id, file_path, filename, file_hash, user_id):
+
+    def update_job(**kwargs):
+        with analysis_jobs_lock:
+            if job_id in analysis_jobs:
+                analysis_jobs[job_id].update(kwargs)
+
+    try:
+        with app.app_context():
+
+            update_job(status="processing", stage="Reading report")
+
+            # TEXT EXTRACTION
+            ocr_start = time.perf_counter()
+            extracted_text = extract_text_from_file(file_path)
+
+            print(
+                f"[TIMING] OCR extraction: "
+                f"{time.perf_counter() - ocr_start:.2f} seconds"
+            )
+
+            # DELETE UPLOADED FILE
+            try:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+            except OSError:
+                pass
+
+            update_job(stage="Analyzing report")
+
+            # ANALYSIS
+            parameter_analysis = extract_parameters(extracted_text)
+            qualitative_results = extract_qualitative_results(extracted_text)
+
+            if not parameter_analysis and not qualitative_results:
+                if os.environ.get("DEBUG_OCR") == "1":
+                    print(
+                        "--- RAW OCR TEXT DEBUG ---\n",
+                        extracted_text[:1000]
+                    )
+
+            report_type = detect_report_type(extracted_text)
+
+            test_name = extract_test_name(
+                extracted_text,
+                report_type
+            )
+
+            test_result = extract_test_result(
+                extracted_text,
+                report_type,
+                parameter_analysis,
+                qualitative_results
+            )
+
+            patient_info = extract_patient_info(extracted_text)
+
+            if patient_info["report_status"] == "Not Available":
+                patient_info["report_status"] = "Final"
+
+            result_summary = create_result_summary(
+                report_type,
+                test_name,
+                test_result,
+                parameter_analysis,
+                qualitative_results
+            )
+
+            # SAVE REPORT
+            analysis_id = uuid.uuid4().hex
+
+            analysis_date = datetime.now().strftime(
+                "%d %B %Y, %I:%M %p"
+            )
+
+            extracted_date = patient_info.get(
+                "report_date",
+                "Not Available"
+            )
+
+            history_entry = {
+                "report_id": analysis_id,
+                "file_hash": file_hash,
+                "report_name": filename,
+                "report_type": report_type,
+                "test_name": test_name,
+                "test_result": test_result,
+                "patient_info": patient_info,
+                "report_date": extracted_date,
+                "report_date_display": format_report_date(extracted_date),
+                "analysis_date": analysis_date,
+                "parameters": parameter_analysis,
+                "qualitative_results": qualitative_results
+            }
+
+            saved_report_id = save_user_report_for_user(
+                history_entry,
+                user_id
+            )
+
+            update_job(
+                status="completed",
+                stage="Completed",
+                report_id=saved_report_id
+            )
+
+    except Exception as error:
+        print("[BACKGROUND ANALYSIS ERROR]", repr(error))
+
+        update_job(
+            status="error",
+            stage="Failed",
+            error="Report processing failed. Please upload the report again."
+        )
+
+    finally:
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except OSError:
+            pass
+
+
 @app.route("/processing", methods=["GET", "POST"])
 @login_required
 def processing():
+
     if request.method == "POST":
+
         report_file = request.files.get("report_file")
 
         if not report_file:
@@ -1981,101 +2255,103 @@ def processing():
         if not filename:
             return redirect(url_for("upload"))
 
+        user = current_user() or {}
+        user_id = user.get("id")
+
+        if not user_id:
+            return redirect(url_for("login"))
+
         unique_filename = uuid.uuid4().hex[:8] + "_" + filename
-        file_path = os.path.join(app.config["UPLOAD_FOLDER"], unique_filename)
+        file_path = os.path.join(
+            app.config["UPLOAD_FOLDER"],
+            unique_filename
+        )
+
         report_file.save(file_path)
 
-        # File content hash for duplicate upload detection
+        # FILE HASH
         with open(file_path, "rb") as f:
             file_hash = hashlib.sha256(f.read()).hexdigest()
 
-        # TEXT EXTRACTION (Supports Digital PDF, Scanned PDF & Images)
-        extracted_text = extract_text_from_file(file_path)
+        # CREATE BACKGROUND JOB
+        job_id = uuid.uuid4().hex
 
-        # Privacy & Storage Cleanup: delete uploaded file after text extraction
-        try:
-            if os.path.exists(file_path):
-                os.remove(file_path)
-        except OSError:
-            pass
+        with analysis_jobs_lock:
+            analysis_jobs[job_id] = {
+                "status": "pending",
+                "stage": "Preparing report",
+                "user_id": user_id,
+                "report_id": None,
+                "error": None
+            }
 
-        # ANALYSIS
-        parameter_analysis = extract_parameters(extracted_text)
-        qualitative_results = extract_qualitative_results(extracted_text)
+        # CLEAR PREVIOUS ANALYSIS
+        session.pop("analysis_id", None)
+        session["active_analysis_job_id"] = job_id
 
-        if not parameter_analysis and not qualitative_results:
-            if os.environ.get("DEBUG_OCR") == "1":
-                print("--- RAW OCR TEXT DEBUG ---\n", extracted_text[:1000])
-
-        report_type = detect_report_type(extracted_text)
-        test_name = extract_test_name(extracted_text, report_type)
-        test_result = extract_test_result(
-        extracted_text,
-        report_type,
-        parameter_analysis,
-        qualitative_results
-        )
-        patient_info = extract_patient_info(extracted_text)
-        if patient_info["report_status"] == "Not Available":
-            patient_info["report_status"] = "Final"
-        findings = create_findings(parameter_analysis)
-
-        result_summary = create_result_summary(
-            report_type,
-            test_name,
-            test_result,
-            parameter_analysis,
-            qualitative_results
+        # START BACKGROUND WORKER
+        worker = threading.Thread(
+            target=process_report_background,
+            args=(
+                job_id,
+                file_path,
+                filename,
+                file_hash,
+                user_id
+            ),
+            daemon=True
         )
 
-        # ANALYSIS ID
-        analysis_id = uuid.uuid4().hex
+        worker.start()
 
-        analysis_store[analysis_id] = {
-            "report_name": filename,
-            "analysis_date": datetime.now().strftime("%d %B %Y, %I:%M %p"),
-            "report_type": report_type,
-            "test_name": test_name,
-            "test_result": test_result,
-            "patient_info": patient_info,
-            "report_date": patient_info.get("report_date", "Not Available"),
-            "parameters": parameter_analysis,
-            "parameter_analysis": parameter_analysis,
-            "qualitative_results": qualitative_results,
-            "findings": findings,
-            "result_summary": result_summary
-        }
+        return redirect(url_for("analysis"))
 
-        session["analysis_id"] = analysis_id
-
-        # SAVE THE REPORT FOR THE LOGGED-IN USER
-        # (uploading the same file again updates the old entry with the new analysis)
-        extracted_date = patient_info.get("report_date", "Not Available")
-
-        history_entry = {
-            "report_id": analysis_id,
-            "file_hash": file_hash,
-            "report_name": filename,
-            "report_type": report_type,
-            "test_name": test_name,
-            "test_result": test_result,
-            "patient_info": patient_info,
-            "report_date": extracted_date,
-            "report_date_display": format_report_date(extracted_date),
-            "analysis_date": analysis_store[analysis_id]["analysis_date"],
-            "parameters": parameter_analysis,
-            "qualitative_results": qualitative_results
-        }
-
-        session["analysis_id"] = save_user_report(history_entry)
-
-    return redirect(url_for("processing_page"))
+    return redirect(url_for("upload"))
 
 
 @app.route("/processing-page")
 @login_required
 def processing_page():
     return render_template("processing.html")
+
+@app.route("/analysis-status")
+@login_required
+def analysis_status():
+
+    job_id = session.get("active_analysis_job_id")
+
+    if not job_id:
+        return jsonify({"status": "idle"})
+
+    user = current_user() or {}
+
+    with analysis_jobs_lock:
+        job = analysis_jobs.get(job_id)
+
+        if not job or job["user_id"] != user.get("id"):
+            return jsonify({"status": "idle"})
+
+        status = job["status"]
+        stage = job.get("stage", "")
+
+        if status == "completed":
+            session["analysis_id"] = job["report_id"]
+            session.pop("active_analysis_job_id", None)
+
+            return jsonify({"status": "completed"})
+
+        if status == "error":
+            session.pop("active_analysis_job_id", None)
+
+            return jsonify({
+                "status": "error",
+                "message": job.get("error")
+            })
+
+        return jsonify({
+            "status": status,
+            "stage": stage
+        })
 
 
 # ============================================================
@@ -2085,6 +2361,40 @@ def processing_page():
 @app.route("/analysis")
 @login_required
 def analysis():
+
+    # CHECK ACTIVE BACKGROUND JOB
+    job_id = session.get("active_analysis_job_id")
+    user = current_user() or {}
+
+    if job_id:
+        with analysis_jobs_lock:
+            job = analysis_jobs.get(job_id)
+
+            if job and job.get("user_id") == user.get("id"):
+                return render_template(
+                    "analysis.html",
+                    report_name="Processing...",
+                    analysis_date="Not Available",
+                    report_type="Not Available",
+                    test_name="Not Available",
+                    test_result="Not Available",
+                    patient_info={
+                        "age": "Not Available",
+                        "gender": "Not Available",
+                        "report_status": "Processing",
+                        "report_date": "Not Available"
+                    },
+                    result_summary="Your report is being analyzed.",
+                    parameters={},
+                    parameter_analysis={},
+                    qualitative_results=[],
+                    findings=[],
+                    is_processing=True
+                )
+
+        session.pop("active_analysis_job_id", None)
+
+    # LOAD COMPLETED ANALYSIS
     analysis_id = session.get("analysis_id")
     data = get_analysis_data(analysis_id)
 
@@ -2106,7 +2416,8 @@ def analysis():
             parameters={},
             parameter_analysis={},
             qualitative_results=[],
-            findings=[]
+            findings=[],
+            is_processing=False
         )
 
     return render_template(
@@ -2125,7 +2436,8 @@ def analysis():
         parameters=data["parameters"],
         parameter_analysis=data["parameter_analysis"],
         qualitative_results=data["qualitative_results"],
-        findings=create_findings(data["parameter_analysis"])
+        findings=create_findings(data["parameter_analysis"]),
+        is_processing=False
     )
 
 

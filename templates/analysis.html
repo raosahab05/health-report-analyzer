@@ -38,6 +38,81 @@
 
         </section>
 
+
+                {% if is_processing %}
+
+        <!-- ========================= REPORT PROCESSING LOADER ========================= -->
+
+        <section class="analysis-card" style="text-align:center; padding:45px 20px;">
+
+            <div class="analysis-loader"></div>
+
+            <h2 style="margin-top:25px;">
+                Analyzing Your Health Report
+            </h2>
+
+            <p id="analysis-stage" style="margin-top:12px;">
+                Preparing your report...
+            </p>
+
+            <p style="margin-top:10px; opacity:0.7;">
+                Please wait while we extract and analyze your report information.
+            </p>
+
+            <div style="
+                width:100%;
+                max-width:400px;
+                height:7px;
+                background:#e5e7eb;
+                border-radius:10px;
+                margin:25px auto;
+                overflow:hidden;
+            ">
+                <div style="
+                    width:35%;
+                    height:100%;
+                    background:#14b8a6;
+                    border-radius:10px;
+                    animation:analysisProgress 2s ease-in-out infinite alternate;
+                "></div>
+            </div>
+
+            <style>
+                .analysis-loader {
+                    width:55px;
+                    height:55px;
+                    border:5px solid #e5e7eb;
+                    border-top:5px solid #14b8a6;
+                    border-radius:50%;
+                    animation:analysisSpin 1s linear infinite;
+                    margin:auto;
+                }
+
+                @keyframes analysisSpin {
+                    to { transform:rotate(360deg); }
+                }
+
+                @keyframes analysisProgress {
+                    from { transform:translateX(-20%); }
+                    to { transform:translateX(180%); }
+                }
+            </style>
+
+            <p id="analysis-error"
+               style="color:#dc2626; margin-top:20px; display:none;">
+            </p>
+
+            <a href="{{ url_for('upload') }}"
+               id="retry-upload"
+               class="secondary-button"
+               style="display:none; margin-top:15px;">
+                Upload Another Report
+            </a>
+
+        </section>
+
+        {% else %}
+
        
         <!-- ========================= REPORT OVERVIEW ========================= -->
         <section class="analysis-card">
@@ -685,6 +760,9 @@
             </button>
 
         </section>
+
+        {% endif %}
+
     </div>
 
     </main>
@@ -710,6 +788,92 @@
 
     <!-- ========================= JAVASCRIPT ========================= -->
     
+    {% if is_processing %}
+
+    <script>
+
+        async function checkAnalysisStatus() {
+
+            try {
+
+                const response = await fetch(
+                    "{{ url_for('analysis_status') }}",
+                    {
+                        method: "GET",
+                        cache: "no-store"
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Status check failed");
+                }
+
+                const data = await response.json();
+
+                const stage = document.getElementById("analysis-stage");
+                const errorBox = document.getElementById("analysis-error");
+                const retryButton = document.getElementById("retry-upload");
+
+                if (data.status === "completed") {
+
+                    window.location.reload();
+                    return;
+
+                }
+
+                if (data.status === "error") {
+
+                    stage.textContent = "Report processing failed.";
+
+                    errorBox.textContent =
+                        data.message || "Please upload your report again.";
+
+                    errorBox.style.display = "block";
+                    retryButton.style.display = "inline-block";
+
+                    return;
+
+                }
+
+                if (data.status === "idle") {
+
+                    stage.textContent = "Processing session unavailable.";
+
+                    errorBox.textContent =
+                        "Please upload your report again.";
+
+                    errorBox.style.display = "block";
+                    retryButton.style.display = "inline-block";
+
+                    return;
+
+                }
+
+                if (data.stage) {
+                    stage.textContent = data.stage + "...";
+                }
+
+                setTimeout(checkAnalysisStatus, 1500);
+
+            } catch (error) {
+
+                console.error("Analysis status error:", error);
+
+                document.getElementById("analysis-stage").textContent =
+                    "Connecting to analysis server...";
+
+                setTimeout(checkAnalysisStatus, 3000);
+
+            }
+
+        }
+
+        checkAnalysisStatus();
+
+    </script>
+
+    {% endif %}
+
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 
 </body>

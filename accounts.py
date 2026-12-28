@@ -177,6 +177,43 @@ def save_user_report(entry):
     db.commit()
     return report_id
 
+def save_user_report_for_user(entry, user_id):
+    """Save an analysed report for a specific user ID."""
+    with closing(sqlite3.connect(DB_PATH)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+
+        report_id = entry["report_id"]
+        file_hash = entry.get("file_hash")
+        data = json.dumps(entry, ensure_ascii=False)
+
+        if file_hash:
+            existing = db.execute(
+                "SELECT id FROM reports WHERE user_id = ? AND file_hash = ?",
+                (user_id, file_hash)
+            ).fetchone()
+
+            if existing:
+                db.execute(
+                    "UPDATE reports SET data = ? WHERE id = ? AND user_id = ?",
+                    (data, existing["id"], user_id)
+                )
+                db.commit()
+                return existing["id"]
+
+        db.execute(
+            "INSERT INTO reports (id, user_id, file_hash, created_at, data) VALUES (?, ?, ?, ?, ?)",
+            (
+                report_id,
+                user_id,
+                file_hash,
+                datetime.now().isoformat(timespec="seconds"),
+                data
+            )
+        )
+        db.commit()
+
+    return report_id
 
 def _entry_from_row(row):
     entry = json.loads(row["data"])
