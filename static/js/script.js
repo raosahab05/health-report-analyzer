@@ -100,6 +100,85 @@ document.addEventListener("DOMContentLoaded", function () {
     document.documentElement.setAttribute("data-theme", theme);
     updateThemeButtonIcon(theme);
 
+
+    // ---- Navbar hamburger menu ----
+    const navbar = document.querySelector(".navbar");
+    const navToggle = document.querySelector(".nav-toggle");
+    const navbarLinks = document.querySelector(".navbar-links");
+
+    if (navbar && navToggle && navbarLinks) {
+
+        navToggle.addEventListener("click", function () {
+            const isOpen = navbar.classList.toggle("open");
+            document.body.style.overflow = isOpen ? "hidden" : "";
+
+            navToggle.setAttribute("aria-expanded", isOpen);
+            navToggle.setAttribute(
+                "aria-label",
+                isOpen ? "Close menu" : "Open menu"
+            );
+            navToggle.textContent = isOpen ? "✕" : "☰";
+        });
+
+        // ---- Explore dropdown ----
+        const dropdown = navbar.querySelector(".nav-dropdown");
+        const dropdownToggle = navbar.querySelector(".nav-dropdown-toggle");
+
+        function closeDropdown() {
+            if (!dropdown || !dropdownToggle) return;
+
+            dropdown.classList.remove("open");
+            dropdownToggle.setAttribute("aria-expanded", "false");
+        }
+
+        if (dropdown && dropdownToggle) {
+
+            dropdownToggle.addEventListener("click", function () {
+                const isOpen = dropdown.classList.toggle("open");
+                dropdownToggle.setAttribute("aria-expanded", isOpen);
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener("click", function (event) {
+                if (!dropdown.contains(event.target)) {
+                    closeDropdown();
+                }
+            });
+
+        }
+
+        // ---- Close menu after selecting a navigation link ----
+        navbarLinks.addEventListener("click", function (event) {
+            if (event.target.closest("a")) {
+                closeDropdown();
+
+                navbar.classList.remove("open");
+                document.body.style.overflow = "";
+                navToggle.setAttribute("aria-expanded", "false");
+                navToggle.setAttribute("aria-label", "Open menu");
+                navToggle.textContent = "☰";
+            }
+        });
+
+        // ---- Close menus with Escape key ----
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") {
+                closeDropdown();
+
+                if (navbar.classList.contains("open")) {
+                    navbar.classList.remove("open");
+                    document.body.style.overflow = "";
+                    navToggle.setAttribute("aria-expanded", "false");
+                    navToggle.setAttribute("aria-label", "Open menu");
+                    navToggle.textContent = "☰";
+                    navToggle.focus();
+                }
+            }
+        });
+
+    }
+
+
     // ---- Show selected file name ----
     const reportFile = document.getElementById("reportFile");
     const fileName = document.getElementById("fileName");

@@ -1,0 +1,323 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>About | HealthCare</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <!-- Navbar -->
+    {% with active='about' %}
+        {% include "_navbar.html" %}
+    {% endwith %}
+
+    <!-- About the System -->
+    <section class="about-section">
+
+        <div class="about-content">
+
+            <p class="tagline">ABOUT THE SYSTEM</p>
+
+            <h2>Your Reports. Your Understanding.</h2>
+
+            <p>
+                Health Report Understanding &amp; Monitoring System
+                is a web-based application designed to organize
+                health report information and make it easier for
+                users to review their reported results.
+            </p>
+
+            <p>
+                Health reports often contain technical terms,
+                medical abbreviations and numerical values.
+                Understanding this information can be difficult.
+                This system aims to present available report details
+                in a clearer and more structured format.
+            </p>
+
+            <p>
+                It also provides features for reviewing previous
+                reports, exploring general dietary guidance and
+                accessing precautionary information.
+            </p>
+
+        </div>
+
+    </section>
+
+    <!-- Purpose of the System -->
+    <section class="section">
+
+        <div class="section-heading">
+
+            <p class="tagline">OUR PURPOSE</p>
+
+            <h2>Why This System?</h2>
+
+            <p>
+                The system focuses on making health report
+                information easier to organize, review and monitor.
+            </p>
+
+        </div>
+
+        <div class="features-grid">
+
+            <div class="feature-card">
+
+                <div class="feature-icon">📄</div>
+
+                <h3>Organized Information</h3>
+
+                <p>
+                    Extract available report details and present
+                    test parameters and their values in a structured
+                    format.
+                </p>
+
+            </div>
+
+            <div class="feature-card">
+
+                <div class="feature-icon">🧠</div>
+
+                <h3>Easy Understanding</h3>
+
+                <p>
+                    Help users review common report terminology
+                    through simpler explanations of available
+                    information.
+                </p>
+
+            </div>
+
+            <div class="feature-card">
+
+                <div class="feature-icon">📈</div>
+
+                <h3>Historical Monitoring</h3>
+
+                <p>
+                    Keep previous report records organized and
+                    review available changes across saved reports.
+                </p>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- Technology -->
+    <section class="section" style="background: var(--card);">
+
+        <div class="section-heading">
+
+            <p class="tagline">TECHNOLOGY</p>
+
+            <h2>Technology Behind the System</h2>
+
+            <p>
+                The application combines web development,
+                database management and document processing
+                technologies.
+            </p>
+
+        </div>
+
+        <div class="features-grid">
+
+            <div class="feature-card">
+
+                <div class="feature-icon">🐍</div>
+
+                <h3>Python</h3>
+
+                <p>
+                    Used for application logic, report processing
+                    and backend operations.
+                </p>
+
+            </div>
+
+            <div class="feature-card">
+
+                <div class="feature-icon">⚙️</div>
+
+                <h3>Flask</h3>
+
+                <p>
+                    Provides the web application framework,
+                    routing and integration between application
+                    components.
+                </p>
+
+            </div>
+
+            <div class="feature-card">
+
+                <div class="feature-icon">💻</div>
+
+                <h3>HTML, CSS and JavaScript</h3>
+
+                <p>
+                    Used to build the user interface, page layouts,
+                    styling and interactive features.
+                </p>
+
+            </div>
+
+            <div class="feature-card">
+
+                <div class="feature-icon">🗄️</div>
+
+                <h3>SQLite</h3>
+
+                <p>
+                    Stores application account information and
+                    saved report records.
+                </p>
+
+            </div>
+
+            <div class="feature-card">
+
+                <div class="feature-icon">📑</div>
+
+                <h3>PDF Processing</h3>
+
+                <p>
+                    PyMuPDF and PDF text extraction tools help
+                    retrieve available information from uploaded
+                    PDF reports.
+                </p>
+
+            </div>
+
+            <div class="feature-card">
+
+                <div class="feature-icon">🔍</div>
+
+                <h3>OCR Technology</h3>
+
+                <p>
+                    Tesseract OCR helps extract readable text
+                    from supported scanned documents and images.
+                </p>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- Limitations -->
+    <section class="about-section">
+
+        <div class="about-content">
+
+            <p class="tagline">IMPORTANT INFORMATION</p>
+
+            <h2>Designed for Information and Awareness</h2>
+
+            <p>
+                The system is intended to help users organize
+                and understand available health report information.
+                Extracted results may depend on document quality,
+                image clarity and text recognition accuracy.
+            </p>
+
+            <p>
+                The application does not provide medical diagnosis
+                or treatment. Its general explanations, dietary
+                suggestions and precautions are not a substitute
+                for professional medical advice.
+            </p>
+
+            <p>
+                Users should consult a qualified healthcare
+                professional for medical interpretation and
+                decisions about their health.
+            </p>
+
+            <a href="{{ url_for('upload') }}" class="primary-btn">
+                Explore the System
+            </a>
+
+        </div>
+
+    </section>
+
+    <!-- Footer -->
+    <footer>
+
+        <div class="footer-content">
+
+            <div>
+
+                <a class="logo" href="{{ url_for('home') }}"
+                   aria-label="HealthCare home">
+                    Health<span>Care</span>
+                </a>
+
+                <p>
+                    Health Report Understanding &amp; Monitoring System
+                </p>
+
+            </div>
+
+            <div class="footer-links">
+
+                <a href="{{ url_for('home') }}">
+                    Home
+                </a>
+
+                <a href="{{ url_for('features') }}">
+                    Features
+                </a>
+
+                <a href="{{ url_for('how_it_works') }}">
+                    How It Works
+                </a>
+
+                <a href="{{ url_for('about') }}">
+                    About
+                </a>
+
+            </div>
+
+        </div>
+
+        <div class="footer-bottom">
+
+            <p>
+                &copy; 2026 Health Report System. All rights reserved.
+            </p>
+
+            <p>
+                For informational purposes only.
+            </p>
+
+        </div>
+
+    </footer>
+
+    <!-- Theme Switcher -->
+    <div class="floating-theme-switcher">
+        <button id="themeToggleBtn" class="theme-toggle-btn"
+                onclick="toggleNextTheme()">🌙</button>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+
+</html>
